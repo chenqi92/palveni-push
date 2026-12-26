@@ -16,17 +16,32 @@ concurrency:
 jobs:
   rust:
     runs-on: ubuntu-24.04
+    env:
+      TARGET: x86_64-unknown-linux-musl
     steps:
       - uses: actions/checkout@v4
+      - name: Install musl toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup target add "$TARGET"
+          echo "CC_x86_64_unknown_linux_musl=musl-gcc" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --no-fail-fast
-      - name: Verify Linux tarball, Synology SPK and fnOS FPK packaging
+      - name: Build static musl binary and verify NAS packages
         run: |
-          cargo build --locked --release
-          strip -o /tmp/palveni-push target/release/palveni-push
+          cargo build --locked --release --target "$TARGET"
+          binary="target/$TARGET/release/palveni-push"
+          if ldd "$binary" 2>/dev/null | grep -q '=>'; then
+            echo "::error::Binary is not statically linked"
+            exit 1
+          fi
+          strip -o /tmp/palveni-push "$binary"
           scripts/package/tarball.sh linux-x86_64 /tmp/palveni-push 0.0.0 dist
           scripts/package/spk.sh x86_64 /tmp/palveni-push 0.0.0 dist
           scripts/package/fpk.sh x86 /tmp/palveni-push 0.0.0 dist
           scripts/package/check.sh dist/*
+          scripts/package/smoke.sh dist/*.spk
+          scripts/package/smoke.sh dist/*.fpk

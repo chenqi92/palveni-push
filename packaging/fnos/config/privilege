@@ -1,9 +1,7 @@
 {
-  "port": [
-    {
-      "port": "7280",
-      "protocol": "tcp",
-      "desc": "Palveni Push HTTP Console & Webhook Port"
-    }
-  ]
+  "defaults": {
+    "run-as": "package"
+  },
+  "username": "palvenipush",
+  "groupname": "palvenipush"
 }

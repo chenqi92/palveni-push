@@ -2,12 +2,12 @@
 
 FROM rust:1.100-bookworm AS build
 WORKDIR /src
-COPY Cargo.toml Cargo.lock* rust-toolchain.toml rustfmt.toml clippy.toml ./
+COPY Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml clippy.toml ./
 COPY src/ src/
 COPY web/ web/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release \
+    cargo build --release --locked \
  && cp target/release/palveni-push /usr/local/bin/palveni-push
 
 FROM debian:bookworm-slim AS runtime

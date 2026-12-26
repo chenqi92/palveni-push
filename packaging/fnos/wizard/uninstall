@@ -1,0 +1,17 @@
+[
+  {
+    "stepTitle": "卸载 Palveni Push",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "默认保留推送渠道、Webhook 来源和投递数据库，重新安装后无须重新配置。"
+      },
+      {
+        "type": "switch",
+        "field": "wizard_delete_data",
+        "label": "同时删除全部渠道配置与历史投递记录",
+        "initValue": false
+      }
+    ]
+  }
+]

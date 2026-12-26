@@ -85,6 +85,7 @@ struct MockSink {
     openclaw_calls: Arc<Mutex<Vec<(String, Value)>>>,
     telegram_calls: Arc<Mutex<Vec<Value>>>,
     bark_calls: Arc<Mutex<Vec<Value>>>,
+    serverchan_calls: Arc<Mutex<Vec<Value>>>,
     ntfy_calls: Arc<Mutex<Vec<Value>>>,
     webhook_calls: Arc<Mutex<Vec<(String, Bytes)>>>,
     clawbot_sent: Arc<Mutex<Vec<(String, String)>>>,
@@ -185,6 +186,15 @@ async fn start_mock_upstreams() -> (SocketAddr, MockSink) {
                 |State(s): State<MockSink>, Json(v): Json<Value>| async move {
                     s.bark_calls.lock().unwrap().push(v);
                     Json(json!({ "code": 200, "message": "success" }))
+                },
+            ),
+        )
+        .route(
+            "/serverchan/{send_file}",
+            post(
+                |State(s): State<MockSink>, Json(v): Json<Value>| async move {
+                    s.serverchan_calls.lock().unwrap().push(v);
+                    Json(json!({ "code": 0, "message": "ok" }))
                 },
             ),
         )
@@ -500,6 +510,12 @@ async fn full_end_to_end_multi_channel_gateway_and_clawbot_lifecycle() {
     )
     .await;
     create_ch(
+        "ServerChan WeChat",
+        "serverchan",
+        json!({ "sendKey": "SCT888999", "baseUrl": format!("{mock_base}/serverchan") }),
+    )
+    .await;
+    create_ch(
         "ntfy Self-Hosted",
         "ntfy",
         json!({ "topic": "pt-brush", "serverUrl": format!("{mock_base}/ntfy") }),
@@ -600,7 +616,7 @@ async fn full_end_to_end_multi_channel_gateway_and_clawbot_lifecycle() {
         .unwrap();
     assert_eq!(bad_hook.status(), StatusCode::UNAUTHORIZED);
 
-    // Signed MoviePilot webhook fans out across ALL 11 channels simultaneously!
+    // Signed MoviePilot webhook fans out across ALL 12 channels simultaneously!
     let sig = hmac_sha256_hex("mp_hook_secret", &mp_payload);
     let good_hook: Value = client
         .post(format!("{gw_base}/hook/{hook_token}"))
@@ -614,8 +630,8 @@ async fn full_end_to_end_multi_channel_gateway_and_clawbot_lifecycle() {
         .await
         .unwrap();
 
-    assert_eq!(good_hook["matched"], 11);
-    assert_eq!(good_hook["succeeded"], 11);
+    assert_eq!(good_hook["matched"], 12);
+    assert_eq!(good_hook["succeeded"], 12);
     assert_eq!(good_hook["failed"], 0);
 
     // 5. Cryptographically verify every downstream channel payload!
@@ -679,6 +695,53 @@ async fn full_end_to_end_multi_channel_gateway_and_clawbot_lifecycle() {
     let re_unquoted = claw_calls[0].1.contains("\"message_id\":")
         && !claw_calls[0].1.contains("\"message_id\":\"");
     assert!(re_unquoted, "message_id must be unquoted integer literal");
+
+    // (h) ServerChan received title + markdown desp
+    let sc_calls = sink.serverchan_calls.lock().unwrap().clone();
+    assert_eq!(sc_calls.len(), 1);
+    assert_eq!(sc_calls[0]["title"], "[NAS] 每日刷流汇总");
+
+    // 6. Push an oversized 12 KB multi-byte UTF-8 CJK payload across ALL 12 channels
+    //    and verify protocol-safe byte clipping without broken UTF-8 sequences!
+    let huge_line =
+        "站点 M-Team 刷流条目：上传 18.64 GB · 下载 0.00 GB · 免费促销 Free · 状态正常\n";
+    let huge_body = huge_line.repeat(180); // > 13 KB UTF-8
+    assert!(huge_body.len() > 12_000);
+    let huge_payload = serde_json::to_vec(&json!({
+        "title": "超长多站点刷流明细日报".repeat(8),
+        "text": huge_body
+    }))
+    .unwrap();
+    let huge_sig = hmac_sha256_hex("mp_hook_secret", &huge_payload);
+    let huge_res: Value = client
+        .post(format!("{gw_base}/hook/{hook_token}"))
+        .header("content-type", "application/json")
+        .header("x-palveni-signature", format!("sha256={huge_sig}"))
+        .body(huge_payload)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(huge_res["matched"], 12);
+    assert_eq!(huge_res["succeeded"], 12);
+    assert_eq!(huge_res["failed"], 0);
+
+    // Verify per-channel UTF-8 byte ceilings on the 2nd message:
+    let boxes2 = sink.jotby_boxes.lock().unwrap().clone();
+    let dec2 = decrypt_jotby_box(&jotby_sk, &boxes2[1]);
+    assert!(serde_json::to_vec(&dec2).unwrap().len() <= 2500);
+    let ntfy2 = sink.ntfy_calls.lock().unwrap()[1].clone();
+    assert!(ntfy2["message"].as_str().unwrap().len() <= 3503);
+    let wb2 = sink.wecom_bot_calls.lock().unwrap()[1].clone();
+    assert!(wb2["markdown"]["content"].as_str().unwrap().len() <= 4003);
+    let wa2 = sink.wecom_app_calls.lock().unwrap()[1].clone();
+    assert!(wa2["markdown"]["content"].as_str().unwrap().len() <= 2003);
+    let bark2 = sink.bark_calls.lock().unwrap()[1].clone();
+    assert!(bark2["body"].as_str().unwrap().len() <= 3003);
+    let tg2 = sink.telegram_calls.lock().unwrap()[1].clone();
+    assert!(tg2["text"].as_str().unwrap().chars().count() <= 4096);
 
     engine.clawbot.stop_all();
 }

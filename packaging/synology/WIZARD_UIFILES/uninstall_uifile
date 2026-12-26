@@ -1,0 +1,23 @@
+[
+  {
+    "step_title": "Remove Palveni Push",
+    "items": [
+      {
+        "type": "singleselect",
+        "desc": "Keep notification channels, webhook sources, and delivery history? Keeping them lets a reinstall continue without reconfiguring.",
+        "subitems": [
+          {
+            "key": "wizard_keep_data",
+            "desc": "Keep configuration and data",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_delete_data",
+            "desc": "Delete all configuration and delivery history",
+            "defaultValue": false
+          }
+        ]
+      }
+    ]
+  }
+]

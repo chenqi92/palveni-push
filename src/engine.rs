@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::channels::{SendOutcome, TokenCache, deliver_to_channel};
 use crate::clawbot::ClawbotManager;
+use crate::crypto::clip_utf8_bytes;
 use crate::db::{ChannelRecord, Database, DeliveryRecord, SourceRecord, now_ms};
 use crate::normalize::{EventLevel, NormalizedEvent};
 
@@ -228,8 +229,8 @@ impl PushEngine {
                 channel_id: ch.id.clone(),
                 channel_name: ch.name.clone(),
                 channel_kind: ch.kind.clone(),
-                event_title: event.title.clone(),
-                event_body: event.body.clone(),
+                event_title: clip_utf8_bytes(&event.title, 300),
+                event_body: clip_utf8_bytes(&event.body, 4000),
                 event_level: event.level.as_str().to_string(),
                 event_url: event.url.clone(),
                 status: if outcome.ok { "ok" } else { "failed" }.to_string(),

@@ -147,6 +147,11 @@ pub fn validate_channel_config(kind: &str, cfg: &Value) -> anyhow::Result<()> {
         }
         "serverchan" => {
             let _ = req_str("sendKey")?;
+            if let Some(base) = cfg.get("baseUrl").and_then(Value::as_str)
+                && !base.trim().is_empty()
+            {
+                check_url(base.trim(), "baseUrl")?;
+            }
         }
         "ntfy" => {
             let _ = req_str("topic")?;
@@ -309,7 +314,7 @@ async fn send_clawbot(
         &recipient.user_id,
         sess.bot_user_id.as_deref(),
         &recipient.context_token,
-        &event.to_plain_text(),
+        &clip_utf8_bytes(&event.to_plain_text(), 3800),
     )
     .await?;
 
@@ -374,9 +379,9 @@ async fn send_openclaw(
     };
 
     let mut payload = json!({
-        "name": event.title,
+        "name": clip_utf8_bytes(&event.title, 200),
         "agentId": agent_id,
-        "message": event.to_plain_text(),
+        "message": clip_utf8_bytes(&event.to_plain_text(), 3800),
         "deliver": true,
         "channel": target_channel,
     });
@@ -421,12 +426,12 @@ async fn send_wecom_bot(
     let payload = if msg_type == "text" {
         json!({
             "msgtype": "text",
-            "text": { "content": event.to_plain_text() }
+            "text": { "content": clip_utf8_bytes(&event.to_plain_text(), 2000) }
         })
     } else {
         json!({
             "msgtype": "markdown",
-            "markdown": { "content": event.to_markdown() }
+            "markdown": { "content": clip_utf8_bytes(&event.to_markdown(), 4000) }
         })
     };
 
@@ -523,9 +528,9 @@ async fn send_wecom_app(
         };
 
         let content = if msg_type == "text" {
-            event.to_plain_text()
+            clip_utf8_bytes(&event.to_plain_text(), 2000)
         } else {
-            event.to_markdown()
+            clip_utf8_bytes(&event.to_markdown(), 2000)
         };
         let payload = json!({
             "touser": touser,
@@ -592,7 +597,7 @@ async fn send_dingtalk_bot(
     let payload = if msg_type == "text" {
         json!({
             "msgtype": "text",
-            "text": { "content": event.to_plain_text() }
+            "text": { "content": clip_utf8_bytes(&event.to_plain_text(), 4800) }
         })
     } else {
         let title = if event.title.trim().is_empty() {
@@ -604,7 +609,7 @@ async fn send_dingtalk_bot(
             "msgtype": "markdown",
             "markdown": {
                 "title": clip_utf8_bytes(title, 120),
-                "text": event.to_markdown()
+                "text": clip_utf8_bytes(&event.to_markdown(), 4800)
             }
         })
     };
@@ -647,7 +652,7 @@ async fn send_feishu_bot(
     let mut payload = if msg_type == "text" {
         json!({
             "msg_type": "text",
-            "content": { "text": event.to_plain_text() }
+            "content": { "text": clip_utf8_bytes(&event.to_plain_text(), 8000) }
         })
     } else {
         let template = match event.level {
@@ -655,15 +660,16 @@ async fn send_feishu_bot(
             EventLevel::Warn => "yellow",
             EventLevel::Error | EventLevel::Critical => "red",
         };
+        let card_body = if event.body.trim().is_empty() {
+            clip_utf8_bytes(&event.title, 8000)
+        } else {
+            clip_utf8_bytes(&event.body, 8000)
+        };
         let mut elements = vec![json!({
             "tag": "div",
             "text": {
                 "tag": "lark_md",
-                "content": if event.body.trim().is_empty() {
-                    event.title.clone()
-                } else {
-                    event.body.clone()
-                }
+                "content": card_body
             }
         })];
         if let Some(link) = &event.url
@@ -801,16 +807,18 @@ fn format_telegram_html(event: &NormalizedEvent) -> String {
             .replace('>', "&gt;")
     };
     let mut out = String::new();
-    if !event.title.trim().is_empty() {
+    let clipped_title = clip_utf8_bytes(event.title.trim(), 240);
+    let clipped_body = clip_utf8_bytes(event.body.trim(), 3200);
+    if !clipped_title.is_empty() {
         out.push_str("<b>");
-        out.push_str(&esc(event.title.trim()));
+        out.push_str(&esc(&clipped_title));
         out.push_str("</b>");
     }
-    if !event.body.trim().is_empty() {
+    if !clipped_body.is_empty() {
         if !out.is_empty() {
             out.push_str("\n\n");
         }
-        out.push_str(&esc(event.body.trim()));
+        out.push_str(&esc(&clipped_body));
     }
     if let Some(u) = &event.url
         && !u.trim().is_empty()
@@ -844,9 +852,13 @@ async fn send_bark(
     let endpoint = format!("{base}/push");
     let mut payload = json!({
         "device_key": device_key,
-        "title": event.title,
-        "body": if event.body.trim().is_empty() { event.title.clone() } else { event.body.clone() },
-        "group": group,
+        "title": clip_utf8_bytes(&event.title, 200),
+        "body": if event.body.trim().is_empty() {
+            clip_utf8_bytes(&event.title, 3000)
+        } else {
+            clip_utf8_bytes(&event.body, 3000)
+        },
+        "group": clip_utf8_bytes(group, 64),
     });
     if let Some(u) = &event.url
         && !u.trim().is_empty()
@@ -889,30 +901,35 @@ async fn send_bark(
     ))
 }
 
+fn resolve_serverchan_endpoint(send_key: &str, custom_base: &str) -> String {
+    let custom_base = custom_base.trim_end_matches('/');
+    if !custom_base.is_empty() {
+        format!("{custom_base}/{send_key}.send")
+    } else if let Some(rest) = send_key.strip_prefix("sctp")
+        && let Some((uid, _)) = rest.split_once('t')
+        && !uid.is_empty()
+        && uid.chars().all(|c| c.is_ascii_digit())
+    {
+        format!("https://{uid}.push.ft07.com/send/{send_key}.send")
+    } else {
+        format!("https://sctapi.ftqq.com/{send_key}.send")
+    }
+}
+
 async fn send_serverchan(
     http: &reqwest::Client,
     cfg: &Value,
     event: &NormalizedEvent,
 ) -> anyhow::Result<(String, String)> {
     let send_key = str_field(cfg, "sendKey");
-    let custom_base = str_field(cfg, "baseUrl").trim_end_matches('/');
-    let endpoint = if !custom_base.is_empty() {
-        format!("{custom_base}/{send_key}.send")
-    } else if let Some(rest) = send_key.strip_prefix("sctp")
-        && let Some((uid, _)) = rest.split_once('t')
-        && uid.chars().all(|c| c.is_ascii_digit())
-    {
-        format!("https://{uid}.push.ft07.com/send/{send_key}.send")
-    } else {
-        format!("https://sctapi.ftqq.com/{send_key}.send")
-    };
+    let endpoint = resolve_serverchan_endpoint(send_key, str_field(cfg, "baseUrl"));
 
     let resp = http
         .post(&endpoint)
         .timeout(Duration::from_secs(15))
         .json(&json!({
             "title": clip_utf8_bytes(&event.title, 96),
-            "desp": event.to_markdown(),
+            "desp": clip_utf8_bytes(&event.to_markdown(), 30_000),
         }))
         .send()
         .await?;
@@ -958,8 +975,12 @@ async fn send_ntfy(
 
     let mut payload = json!({
         "topic": topic,
-        "title": event.title,
-        "message": if event.body.trim().is_empty() { event.title.clone() } else { event.body.clone() },
+        "title": clip_utf8_bytes(&event.title, 240),
+        "message": if event.body.trim().is_empty() {
+            clip_utf8_bytes(&event.title, 3500)
+        } else {
+            clip_utf8_bytes(&event.body, 3500)
+        },
         "priority": priority,
     });
     if let Some(u) = &event.url
@@ -1044,4 +1065,25 @@ fn redact_jotby_url(post_url: &str) -> String {
         return format!("{prefix}/p/…{}", &rest[rest.len() - 8..]);
     }
     post_url.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_serverchan_endpoint;
+
+    #[test]
+    fn serverchan_turbo_vs_v3_routing() {
+        assert_eq!(
+            resolve_serverchan_endpoint("SCT123456abcdef", ""),
+            "https://sctapi.ftqq.com/SCT123456abcdef.send"
+        );
+        assert_eq!(
+            resolve_serverchan_endpoint("sctp8421t99abcdef", ""),
+            "https://8421.push.ft07.com/send/sctp8421t99abcdef.send"
+        );
+        assert_eq!(
+            resolve_serverchan_endpoint("SCT999", "http://127.0.0.1:9000/sc/"),
+            "http://127.0.0.1:9000/sc/SCT999.send"
+        );
+    }
 }

@@ -132,7 +132,8 @@ fn is_gateway_admin(state: &AppState, headers: &HeaderMap) -> bool {
         return false;
     }
     headers
-        .get("x-trim-admin")
+        .get("x-trim-isadmin")
+        .or_else(|| headers.get("x-trim-admin"))
         .and_then(|v| v.to_str().ok())
         .map(|s| s == "1" || s.eq_ignore_ascii_case("true"))
         .unwrap_or(false)

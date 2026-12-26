@@ -1,0 +1,23 @@
+[
+  {
+    "step_title": "卸载 Palveni Push",
+    "items": [
+      {
+        "type": "singleselect",
+        "desc": "是否保留推送渠道、Webhook 来源与历史投递记录？保留后重新安装无须再次配置。",
+        "subitems": [
+          {
+            "key": "wizard_keep_data",
+            "desc": "保留配置与数据",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_delete_data",
+            "desc": "同时删除全部配置与历史记录",
+            "defaultValue": false
+          }
+        ]
+      }
+    ]
+  }
+]

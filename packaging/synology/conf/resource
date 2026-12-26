@@ -1,0 +1,11 @@
+{
+  "port-config": {
+    "protocol-file": "ui/PalveniPush.sc"
+  },
+  "usr-local-linker": {
+    "bin": [
+      "bin/palp",
+      "bin/palveni-push"
+    ]
+  }
+}
