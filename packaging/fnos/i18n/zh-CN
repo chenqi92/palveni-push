@@ -1,0 +1,15 @@
+[common]
+displayName="Palveni Push"
+desc="轻量自托管多渠道消息推送网关：统一接收 MoviePilot、NASTool、青龙、GitHub、Uptime Kuma 等 Webhook，支持端到端加密推送至 JotBy，以及同时分发到微信龙虾（扫码直连 / OpenClaw）、企业微信、钉钉、飞书、Telegram、Bark 等渠道。"
+changelog="新增多语言元数据、统一品牌图标及 MoviePilot v3 / NASTool 原生报文深度兼容。"
+
+[entry]
+title="Palveni Push"
+desc="打开 Palveni Push 多渠道消息推送控制台。"
+
+[uninstall]
+stepTitle="卸载 Palveni Push"
+helpText="请选择是否保留现有的推送渠道、Webhook 来源和投递数据库，保留后重新安装无须重复配置。"
+label="应用数据"
+option1Label="保留渠道配置与历史投递记录（推荐）"
+option2Label="同时彻底删除全部配置与投递数据库"

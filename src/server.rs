@@ -853,14 +853,21 @@ async fn ingest_webhook(
     };
 
     match state.engine.dispatch_from_source(&source, event).await {
-        Ok(report) => Json(json!({
-            "ok": report.failed == 0 || report.succeeded > 0,
-            "matched": report.matched_channels,
-            "succeeded": report.succeeded,
-            "failed": report.failed,
-            "filtered": report.filtered,
-        }))
-        .into_response(),
+        Ok(report) => {
+            let ok = report.failed == 0 || report.succeeded > 0;
+            Json(json!({
+                "ok": ok,
+                "success": ok,
+                "errcode": if ok { 0 } else { 500 },
+                "errmsg": if ok { "ok" } else { "all target channels failed" },
+                "code": if ok { 0 } else { 500 },
+                "matched": report.matched_channels,
+                "succeeded": report.succeeded,
+                "failed": report.failed,
+                "filtered": report.filtered,
+            }))
+            .into_response()
+        }
         Err(e) => api_err(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()),
     }
 }

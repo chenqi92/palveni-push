@@ -273,7 +273,7 @@ jobs:
 
           | Platform | Package |
           |---|---|
-          | fnOS 飞牛应用中心（手动安装） | \`palvenipush_${VERSION}_x86.fpk\`, \`palvenipush_${VERSION}_arm.fpk\` |
+          | FygoOS / fnOS App Center (.fpk) | \`palvenipush_${VERSION}_x86.fpk\`, \`palvenipush_${VERSION}_arm.fpk\` |
           | Synology DSM 7 群晖套件中心（手动安装） | \`PalveniPush-x86_64-${VERSION}-*.spk\`, \`PalveniPush-armv8-${VERSION}-*.spk\` |
           | Linux Static Binary (\`musl\`, any distro) | \`palveni-push-${VERSION}-linux-x86_64.tar.gz\`, \`palveni-push-${VERSION}-linux-aarch64.tar.gz\` |
           | macOS 13+ Universal (\`arm64 + x86_64\`) | \`palveni-push-${VERSION}-macos-universal.tar.gz\` |

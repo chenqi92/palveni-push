@@ -539,8 +539,8 @@
   ];
 
   const SOURCE_PRESETS = [
-    { value: 'moviepilot', group: 'catMedia', icon: 'play', tone: 'coral', tag: 'JSON Webhook', zh: 'MoviePilot', en: 'MoviePilot', defaultNameZh: 'MoviePilot 刷流通知', template: '{\n  "title": "{{title}}",\n  "text": "{{text}}",\n  "source": "MoviePilot"\n}' },
-    { value: 'nastool', group: 'catMedia', icon: 'play', tone: 'amber', tag: 'JSON Webhook', zh: 'NASTool', en: 'NASTool', defaultNameZh: 'NASTool 媒体通知', template: '{\n  "title": "{title}",\n  "text": "{message}",\n  "source": "NASTool"\n}' },
+    { value: 'moviepilot', group: 'catMedia', icon: 'play', tone: 'coral', tag: 'v3 钉钉直连 · JSON', zh: 'MoviePilot', en: 'MoviePilot', defaultNameZh: 'MoviePilot 刷流通知', template: '// MoviePilot v3：设置 -> 通知 -> 新增通知 -> 钉钉，Webhook 直接填入上方 URL（密钥留空）\n// 自定义 JSON 模式：\n{\n  "title": "{{title}}",\n  "text": "{{text}}",\n  "source": "MoviePilot"\n}' },
+    { value: 'nastool', group: 'catMedia', icon: 'play', tone: 'amber', tag: 'POST Webhook', zh: 'NASTool', en: 'NASTool', defaultNameZh: 'NASTool 媒体通知', template: '// NASTool：设置 -> 通知消息 -> 新增 Webhook，请求方式选 POST，URL 填入上方地址（JSON 模板可留空）\n{\n  "title": {{ title }},\n  "text": {{ text }},\n  "url": {{ url }}\n}' },
     { value: 'qinglong', group: 'catMedia', icon: 'code', tone: 'green', tag: 'Cron Script', zh: '青龙面板', en: 'QingLong', defaultNameZh: '青龙定时任务', template: '{\n  "title": "任务通知",\n  "content": "脚本执行完成"\n}' },
     { value: 'qbittorrent', group: 'catMedia', icon: 'sources', tone: 'sky', tag: 'Torrent Hook', zh: 'qBittorrent', en: 'qBittorrent', defaultNameZh: 'qBittorrent 下载完成', template: '{\n  "name": "%N",\n  "category": "%L",\n  "save_path": "%F"\n}' },
     { value: 'uptime_kuma', group: 'catOps', icon: 'deliveries', tone: 'teal', tag: 'Native Payload', zh: 'Uptime Kuma', en: 'Uptime Kuma', defaultNameZh: 'Uptime Kuma 监控', template: 'Uptime Kuma 原生 Webhook 直接填入上方 URL 即可' },

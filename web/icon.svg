@@ -1,12 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
   <defs>
-    <linearGradient id="g" x1="6" y1="8" x2="58" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f0a35e"/>
-      <stop offset="0.38" stop-color="#d97757"/>
-      <stop offset="0.72" stop-color="#b06ab3"/>
-      <stop offset="1" stop-color="#7b8cde"/>
+    <linearGradient id="bg" x1="24" y1="12" x2="224" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22242B"/>
+      <stop offset="0.52" stop-color="#121318"/>
+      <stop offset="1" stop-color="#090A0D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(184 184) rotate(-45) scale(124)">
+      <stop offset="0" stop-color="#14B8A6" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#14B8A6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="20" y1="12" x2="220" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#38BDF8" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="P" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#FAC7E4"/>
+      <stop offset="0.36" stop-color="#F47DC0"/>
+      <stop offset="0.77" stop-color="#CC7CDB"/>
+      <stop offset="1" stop-color="#9D73E5"/>
+    </linearGradient>
+    <linearGradient id="L" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#F7C892"/>
+      <stop offset="0.36" stop-color="#ED7E02"/>
+      <stop offset="0.77" stop-color="#F19227"/>
+      <stop offset="1" stop-color="#E69A48"/>
+    </linearGradient>
+    <linearGradient id="E" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#FCECC6"/>
+      <stop offset="0.36" stop-color="#F9D27A"/>
+      <stop offset="0.77" stop-color="#F5B67C"/>
+      <stop offset="1" stop-color="#E39278"/>
+    </linearGradient>
+    <linearGradient id="I" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#ADE7CD"/>
+      <stop offset="0.36" stop-color="#40C88B"/>
+      <stop offset="0.77" stop-color="#77D896"/>
+      <stop offset="1" stop-color="#9FD799"/>
+    </linearGradient>
+    <linearGradient id="A" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#9BE0ED"/>
+      <stop offset="0.36" stop-color="#16B8D4"/>
+      <stop offset="0.77" stop-color="#46CBE3"/>
+      <stop offset="1" stop-color="#6CCDE2"/>
+    </linearGradient>
+    <linearGradient id="N" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#C7ECFE"/>
+      <stop offset="0.36" stop-color="#7DD3FC"/>
+      <stop offset="0.77" stop-color="#6EBBFB"/>
+      <stop offset="1" stop-color="#5B9AEC"/>
+    </linearGradient>
+    <linearGradient id="V" x1=".11" y1=".32" x2=".88" y2=".77">
+      <stop offset="0" stop-color="#DAD6FF"/>
+      <stop offset="0.36" stop-color="#A8A0FF"/>
+      <stop offset="0.77" stop-color="#8A96FF"/>
+      <stop offset="1" stop-color="#6984F0"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="146" y1="146" x2="222" y2="222" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="0.52" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0EA5E9"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#g)"/>
-  <path d="M18 33.5L45.5 18.5L36.5 46L30.2 35.8L18 33.5Z" stroke="#141216" stroke-width="4" stroke-linejoin="round" fill="#fff" fill-opacity="0.92"/>
+
+  <!-- Rounded squircle body with transparent outer corners for FygoOS / fnOS / Synology / Web -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)"/>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#glow)"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="53.25" stroke="url(#rim)" stroke-width="1.5"/>
+
+  <!-- Official 7-petal Palveni emblem balanced upper-left -->
+  <g transform="translate(114 114) scale(0.84)">
+    <g transform="rotate(0)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#P)"/>
+    </g>
+    <g transform="rotate(51.429)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#L)"/>
+    </g>
+    <g transform="rotate(102.857)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#E)"/>
+    </g>
+    <g transform="rotate(154.286)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#I)"/>
+    </g>
+    <g transform="rotate(205.714)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#A)"/>
+    </g>
+    <g transform="rotate(257.143)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#N)"/>
+    </g>
+    <g transform="rotate(308.571)">
+      <path fill-rule="evenodd" d="M0-98C0-64 27-50 17-29C14-23 12-20 4-16C-5-26-25-39 0-98Z" fill="url(#V)"/>
+    </g>
+  </g>
+
+  <!-- Ecosystem tool badge: Push Dispatch Paper-Plane in emerald-cyan jewel -->
+  <circle cx="185" cy="185" r="47" fill="#0E1015"/>
+  <circle cx="185" cy="185" r="40" fill="url(#badge)"/>
+  <circle cx="185" cy="185" r="39.25" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5"/>
+  <path d="M204.2 167.3c1.6-.6 3.1.9 2.5 2.5l-13.9 37.8c-.7 1.9-3.4 2-4.2.1l-6.1-13.6 13.3-13.3a1.6 1.6 0 0 0-2.2-2.2l-13.3 13.3-13.6-6.1c-1.9-.8-1.8-3.5.1-4.2l37.4-14.3Z" fill="#FFFFFF"/>
 </svg>

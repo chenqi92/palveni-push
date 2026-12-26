@@ -144,6 +144,7 @@ def check_fpk(path):
         for needed in [
             "manifest", "app.tgz", "ICON.PNG", "ICON_256.PNG",
             "config/privilege", "config/resource", "wizard/install", "wizard/uninstall",
+            "i18n/en-US", "i18n/zh-CN", "i18n/ja-JP",
         ] + [f"cmd/{s}" for s in scripts]:
             if needed not in found:
                 fail(package, f"missing {needed}")

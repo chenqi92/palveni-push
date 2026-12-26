@@ -1,0 +1,15 @@
+[common]
+displayName="Palveni Push"
+desc="Self-hosted multi-channel notification gateway: ingest webhooks from MoviePilot, NASTool, GitHub, Uptime Kuma, Alertmanager, and cron jobs, and deliver them with end-to-end encryption to JotBy alongside WeChat, Telegram, DingTalk, Feishu, Bark, and ntfy."
+changelog="Added trilingual localization, unified Palveni Push icon, and native MoviePilot v3 / NASTool webhook normalization."
+
+[entry]
+title="Palveni Push"
+desc="Open Palveni Push notification gateway console."
+
+[uninstall]
+stepTitle="Uninstall Palveni Push"
+helpText="Choose whether to preserve your notification channels, webhook sources, and delivery history for future upgrades or reinstalls."
+label="Application Data"
+option1Label="Keep channels, webhook sources, and delivery history (Recommended)"
+option2Label="Delete all configuration and delivery history"

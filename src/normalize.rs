@@ -231,16 +231,49 @@ fn default_label_for_preset(preset: &str, fallback: &str) -> String {
 }
 
 fn normalize_nas_media(default_brand: &str, fallback: &str, json: &Value) -> NormalizedEvent {
+    let nested = extract_nested_bot_payload(json);
     let title = first_json_str(json, &["title", "subject", "headline", "name"])
+        .or_else(|| nested.as_ref().and_then(|(t, _, _)| t.clone()))
         .unwrap_or_else(|| format!("{default_brand} 通知"));
-    let body = first_json_str(
+    let mut body = first_json_str(
         json,
         &["text", "body", "message", "content", "desp", "description"],
     )
+    .or_else(|| nested.as_ref().map(|(_, b, _)| b.clone()))
     .unwrap_or_default();
+    let mut url = first_json_str(json, &["link", "url", "jump_url"])
+        .or_else(|| nested.and_then(|(_, _, u)| u));
+    if body.is_empty()
+        && let Some(medias) = json.get("medias").and_then(Value::as_array)
+    {
+        let mut lines = Vec::new();
+        for (idx, item) in medias.iter().take(12).enumerate() {
+            let m_title = first_json_str(item, &["title", "name"]).unwrap_or_default();
+            if m_title.is_empty() {
+                continue;
+            }
+            let m_type = first_json_str(item, &["type"]).unwrap_or_default();
+            let m_vote = first_json_str(item, &["vote"]).unwrap_or_default();
+            if url.is_none() {
+                url = first_json_str(item, &["url", "link"]);
+            }
+            let mut meta = Vec::new();
+            if !m_type.is_empty() {
+                meta.push(m_type);
+            }
+            if !m_vote.is_empty() {
+                meta.push(m_vote);
+            }
+            if meta.is_empty() {
+                lines.push(format!("{}. {m_title}", idx + 1));
+            } else {
+                lines.push(format!("{}. {m_title} ({})", idx + 1, meta.join(" · ")));
+            }
+        }
+        body = lines.join("\n");
+    }
     let category = first_json_str(json, &["type", "category", "event"])
         .unwrap_or_else(|| "notify".to_string());
-    let url = first_json_str(json, &["link", "url", "jump_url"]);
     let source_label = first_json_str(json, &["source"]).unwrap_or_else(|| {
         if fallback.trim().is_empty() {
             default_brand.to_string()
@@ -266,6 +299,72 @@ fn normalize_nas_media(default_brand: &str, fallback: &str, json: &Value) -> Nor
         url,
         event_type: category,
     }
+}
+
+/// Extracts title, clean body, and trailing detail link from DingTalk / WeCom / Feishu
+/// bot-webhook JSON payloads (e.g. MoviePilot v3 native DingTalk webhook notifications).
+fn extract_nested_bot_payload(json: &Value) -> Option<(Option<String>, String, Option<String>)> {
+    if let Some(md) = json.get("markdown").and_then(Value::as_object) {
+        let title = md
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let raw_text = md
+            .get("text")
+            .or_else(|| md.get("content"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
+        let (clean_body, link) = clean_dingtalk_markdown(title.as_deref(), raw_text);
+        if title.is_some() || !clean_body.is_empty() {
+            return Some((title, clean_body, link));
+        }
+    }
+    if let Some(txt) = json.get("text").and_then(Value::as_object)
+        && let Some(c) = txt.get("content").and_then(Value::as_str)
+    {
+        let trimmed = c.trim();
+        if !trimmed.is_empty() {
+            let mut lines = trimmed.lines();
+            let first = lines.next().unwrap_or("").trim().to_string();
+            let rest = lines.collect::<Vec<_>>().join("\n").trim().to_string();
+            return Some((Some(first), rest, None));
+        }
+    }
+    if let Some(cnt) = json.get("content").and_then(Value::as_object)
+        && let Some(c) = cnt.get("text").and_then(Value::as_str)
+    {
+        let trimmed = c.trim();
+        if !trimmed.is_empty() {
+            return Some((None, trimmed.to_string(), None));
+        }
+    }
+    None
+}
+
+fn clean_dingtalk_markdown(title: Option<&str>, raw_text: &str) -> (String, Option<String>) {
+    let mut lines: Vec<&str> = raw_text.lines().collect();
+    if let Some(first) = lines.first().map(|l| l.trim())
+        && let Some(heading) = first.strip_prefix("### ")
+    {
+        let heading = heading.trim();
+        if title.is_none_or(|t| heading == t || heading.starts_with(t)) {
+            lines.remove(0);
+        }
+    }
+    let mut extracted_link: Option<String> = None;
+    if let Some(last) = lines.last().map(|l| l.trim())
+        && let Some(rest) = last.strip_prefix("[查看详情](")
+        && let Some(url) = rest.strip_suffix(')')
+        && (url.starts_with("http://") || url.starts_with("https://"))
+    {
+        extracted_link = Some(url.to_string());
+        lines.pop();
+    }
+    let body = lines.join("\n").trim().to_string();
+    (body, extracted_link)
 }
 
 fn normalize_qinglong(fallback: &str, json: &Value) -> NormalizedEvent {
@@ -591,10 +690,12 @@ fn normalize_generic(
     query: &HashMap<String, String>,
     json: &Value,
 ) -> NormalizedEvent {
+    let nested = extract_nested_bot_payload(json);
     let title = first_json_str(
         json,
         &["title", "subject", "headline", "summary", "event", "name"],
     )
+    .or_else(|| nested.as_ref().and_then(|(t, _, _)| t.clone()))
     .or_else(|| first_map_val(query, &["title", "subject"]))
     .unwrap_or_else(|| default_label_for_preset(preset, fallback));
 
@@ -612,9 +713,13 @@ fn normalize_generic(
             "detail",
         ],
     )
+    .or_else(|| nested.as_ref().map(|(_, b, _)| b.clone()))
     .or_else(|| first_map_val(query, &["body", "text", "message"]))
     .unwrap_or_else(|| {
-        if json.is_object() && first_json_str(json, &["title", "subject", "headline"]).is_some() {
+        if json.is_object()
+            && (first_json_str(json, &["title", "subject", "headline"]).is_some()
+                || nested.is_some())
+        {
             String::new()
         } else {
             serde_json::to_string_pretty(json).unwrap_or_default()
@@ -629,7 +734,8 @@ fn normalize_generic(
         .map(|s| EventLevel::from_loose(&s))
         .unwrap_or(EventLevel::Info);
 
-    let url = first_json_str(json, &["url", "link", "href"]);
+    let url =
+        first_json_str(json, &["url", "link", "href"]).or_else(|| nested.and_then(|(_, _, u)| u));
     let event_type = first_json_str(json, &["type", "event_type", "kind"])
         .unwrap_or_else(|| "webhook".to_string());
 
@@ -699,6 +805,41 @@ mod tests {
             normalize_inbound("nastool", "", &HeaderMap::new(), &HashMap::new(), nt_raw).unwrap();
         assert_eq!(ev2.source_label, "NASTool");
         assert_eq!(ev2.level, EventLevel::Error);
+
+        // MoviePilot v3 native DingTalk webhook payload
+        let mp_v3_dt = r####"{
+            "msgtype": "markdown",
+            "markdown": {
+                "title": "【站点自动签到】完成",
+                "text": "### 【站点自动签到】完成\n\nM-Team: 签到成功 (+150 魔力)\nHDSky: 已签到\n\n[查看详情](https://nas.example.com:3002)"
+            }
+        }"####
+            .as_bytes();
+        let ev3 = normalize_inbound(
+            "moviepilot",
+            "MoviePilot 刷流通知",
+            &HeaderMap::new(),
+            &HashMap::new(),
+            mp_v3_dt,
+        )
+        .unwrap();
+        assert_eq!(ev3.title, "【站点自动签到】完成");
+        assert_eq!(ev3.body, "M-Team: 签到成功 (+150 魔力)\nHDSky: 已签到");
+        assert_eq!(ev3.url.as_deref(), Some("https://nas.example.com:3002"));
+
+        // NASTool send_list_msg payload
+        let nt_list = r####"{
+            "title": "NASTool 新增订阅资源",
+            "medias": [
+                {"title": "Severance S02 (2025)", "type": "电视剧", "vote": "8.9", "url": "https://tmdb.org/tv/95396"}
+            ]
+        }"####
+            .as_bytes();
+        let ev4 =
+            normalize_inbound("nastool", "", &HeaderMap::new(), &HashMap::new(), nt_list).unwrap();
+        assert_eq!(ev4.title, "NASTool 新增订阅资源");
+        assert!(ev4.body.contains("1. Severance S02 (2025) (电视剧 · 8.9)"));
+        assert_eq!(ev4.url.as_deref(), Some("https://tmdb.org/tv/95396"));
     }
 
     #[test]

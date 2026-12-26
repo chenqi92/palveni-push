@@ -1,7 +1,8 @@
 {
   ".url": {
     "palvenipush.main": {
-      "title": "Palveni Push",
+      "title": "${entry.title}",
+      "desc": "${entry.desc}",
       "icon": "images/icon_{0}.png",
       "type": "url",
       "protocol": "http",
