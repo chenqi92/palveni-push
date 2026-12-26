@@ -32,7 +32,8 @@ Palveni Push 是一个面向 NAS 与家庭实验室的单二进制、零外部�
 ```yaml
 services:
   palveni-push:
-    image: ghcr.io/chenqi92/palveni-push:latest
+    image: palveni/palveni-push:latest
+    # GitHub 镜像源：ghcr.io/chenqi92/palveni-push:latest
     container_name: palveni-push
     restart: unless-stopped
     ports:

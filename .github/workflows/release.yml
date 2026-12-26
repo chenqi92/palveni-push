@@ -1,6 +1,6 @@
 # 手动发布版本：Actions -> Release -> Run workflow，填写版本号（如 0.1.0，不带 v）。
-# 先执行格式、clippy、全量测试与全平台构建（Linux 静态 musl x86_64/aarch64、群晖 SPK、飞牛 FPK、macOS 通用包、Windows x86_64），
-# 全部成功并完成安装启停冒烟校验后才打 tag、创建 GitHub Release 与推送多架构 Docker 镜像；勾选 dry_run 时只构建验证不发布。
+# 先执行格式、clippy、全量测试与全平台构建（Linux 静态 musl x86_64/aarch64、群晖 SPK、飞牛 FPK、macOS 通用包、Windows x86_64、原生双架构容器镜像摘要），
+# 全部成功并完成安装启停冒烟校验后才打 tag、创建 GitHub Release，并同时推送多架构清单至 Docker Hub (palveni/palveni-push) 与 GHCR (ghcr.io/chenqi92/palveni-push)。
 name: Release
 
 on:
@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       latest:
-        description: Docker 镜像同时标记为 latest
+        description: 容器镜像同时标记为 latest
         type: boolean
         default: true
 
@@ -54,6 +54,62 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --no-fail-fast
+
+  images:
+    needs: check
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+            pair: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            pair: arm64
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/set-version.sh "$VERSION"
+      - name: Image metadata
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/palveni-push" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - if: ${{ !inputs.dry_run }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          outputs: ${{ inputs.dry_run && 'type=cacheonly' || format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE) }}
+          cache-from: type=gha,scope=img-${{ matrix.pair }}
+          cache-to: type=gha,mode=max,scope=img-${{ matrix.pair }}
+      - if: ${{ !inputs.dry_run }}
+        name: Record image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p /tmp/digests
+          touch "/tmp/digests/${DIGEST#sha256:}"
+      - if: ${{ !inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.pair }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 3
 
   linux-and-nas:
     needs: check
@@ -166,7 +222,7 @@ jobs:
           retention-days: 3
 
   release:
-    needs: [linux-and-nas, macos, windows]
+    needs: [images, linux-and-nas, macos, windows]
     if: ${{ !inputs.dry_run }}
     permissions:
       contents: write
@@ -178,50 +234,104 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: pkg-*
           merge-multiple: true
       - name: Verify checksums and publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || 'palveni' }}
         run: |
+          owner="${OWNER,,}"
           cd artifacts
           sha256sum * | sort -k2 > SHA256SUMS
           cat SHA256SUMS
           cd ..
           scripts/set-version.sh "$VERSION"
           if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git config user.name "${GITHUB_ACTOR}"
+            git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
             git commit -am "发布 v$VERSION"
             git push origin HEAD:main
           fi
-          git tag "v$VERSION"
-          git push origin "v$VERSION"
+          git tag -a "v$VERSION" -m "v$VERSION"
+          git push origin "refs/tags/v$VERSION"
+          cat > /tmp/notes.md <<EOF
+          Container images (\`linux/amd64\`, \`linux/arm64\`), identical multi-arch manifests in both registries:
+
+          Docker Hub:
+
+              docker.io/${DOCKERHUB_USERNAME}/palveni-push:${VERSION}
+              docker.io/${DOCKERHUB_USERNAME}/palveni-push:latest
+
+          GitHub Container Registry:
+
+              ghcr.io/${owner}/palveni-push:${VERSION}
+              ghcr.io/${owner}/palveni-push:latest
+
+          Packages & Standalone Binaries:
+
+          | Platform | Package |
+          |---|---|
+          | fnOS 飞牛应用中心（手动安装） | \`palvenipush_${VERSION}_x86.fpk\`, \`palvenipush_${VERSION}_arm.fpk\` |
+          | Synology DSM 7 群晖套件中心（手动安装） | \`PalveniPush-x86_64-${VERSION}-*.spk\`, \`PalveniPush-armv8-${VERSION}-*.spk\` |
+          | Linux Static Binary (\`musl\`, any distro) | \`palveni-push-${VERSION}-linux-x86_64.tar.gz\`, \`palveni-push-${VERSION}-linux-aarch64.tar.gz\` |
+          | macOS 13+ Universal (\`arm64 + x86_64\`) | \`palveni-push-${VERSION}-macos-universal.tar.gz\` |
+          | Windows 10/11 \`x86_64\` | \`palveni-push-${VERSION}-windows-x86_64.zip\` |
+
+          Verify checksums: \`sha256sum -c SHA256SUMS --ignore-missing\`
+          EOF
           gh release create "v$VERSION" artifacts/* \
             --title "Palveni Push v$VERSION" \
-            --generate-notes
+            --notes-file /tmp/notes.md \
+            --verify-tag
 
-  docker:
+  tags:
     needs: [release]
     if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
-    runs-on: ubuntu-24.04
+    env:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || 'palveni' }}
     steps:
-      - uses: actions/checkout@v4
-      - run: scripts/set-version.sh "$VERSION"
-      - uses: docker/setup-qemu-action@v3
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
+      - if: ${{ env.DOCKERHUB_TOKEN != '' }}
+        uses: docker/login-action@v3
         with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository }}:${{ inputs.version }}
-            ${{ inputs.latest && format('ghcr.io/{0}:latest', github.repository) || '' }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
+      - name: Publish multi-arch manifests to GHCR and Docker Hub
+        working-directory: /tmp/digests
+        env:
+          LATEST: ${{ inputs.latest }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          source="ghcr.io/${OWNER,,}/palveni-push"
+          targets=("$source")
+          if [[ -n "$DOCKERHUB_TOKEN" ]]; then
+            targets+=("docker.io/${DOCKERHUB_USERNAME}/palveni-push")
+          else
+            echo "::warning::未配置 DOCKERHUB_TOKEN，本次仅推送到 GHCR"
+          fi
+          tags=()
+          for target in "${targets[@]}"; do
+            tags+=(-t "$target:$VERSION")
+            if [[ "$LATEST" == true ]]; then tags+=(-t "$target:latest"); fi
+          done
+          docker buildx imagetools create "${tags[@]}" $(printf "$source@sha256:%s " *)
+          for target in "${targets[@]}"; do
+            docker buildx imagetools inspect "$target:$VERSION"
+          done

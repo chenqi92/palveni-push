@@ -59,7 +59,8 @@ flowchart LR
 ```yaml
 services:
   palveni-push:
-    image: ghcr.io/chenqi92/palveni-push:latest
+    image: palveni/palveni-push:latest
+    # Mirror: ghcr.io/chenqi92/palveni-push:latest
     container_name: palveni-push
     restart: unless-stopped
     ports:
