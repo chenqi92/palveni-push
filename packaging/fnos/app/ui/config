@@ -1,0 +1,13 @@
+{
+  ".url": {
+    "palvenipush.main": {
+      "title": "Palveni Push",
+      "icon": "images/icon_{0}.png",
+      "type": "url",
+      "protocol": "http",
+      "port": "7280",
+      "url": "/",
+      "allUsers": false
+    }
+  }
+}

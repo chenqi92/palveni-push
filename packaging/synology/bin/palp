@@ -1,0 +1,4 @@
+#!/bin/sh
+DEST="${SYNOPKG_PKGDEST:-/var/packages/PalveniPush/target}"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/PalveniPush/var}"
+exec "$DEST/bin/palveni-push" --config "$VAR/push.toml" "$@"

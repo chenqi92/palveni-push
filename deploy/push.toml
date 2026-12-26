@@ -1,0 +1,15 @@
+# Palveni Push configuration file
+
+listen = "0.0.0.0:7280"
+data_dir = "/var/lib/palveni-push"
+
+# Admin Web UI & /api/* only answer LAN / loopback / Tailscale CGNAT by default.
+# Webhook ingestion (/hook/<token>) remains reachable for external services.
+allow_wan_admin = false
+allow_cgnat = true
+
+# Delivery history retention in days (1..=365)
+retention_days = 30
+
+# Optional external base URL used when displaying copy-ready webhook URLs
+# public_url = "https://push-gateway.example.com"

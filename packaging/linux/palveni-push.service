@@ -1,0 +1,18 @@
+[Unit]
+Description=Palveni Push Multi-Channel Notification Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/palveni-push --config /etc/palveni-push/push.toml serve
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/palveni-push
+
+[Install]
+WantedBy=multi-user.target

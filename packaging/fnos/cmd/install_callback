@@ -1,0 +1,14 @@
+#!/bin/bash
+. "$(dirname "$0")/common"
+umask 077
+mkdir -p "$DATA" || { say "无法创建 $DATA"; exit 1; }
+if [ ! -f "$CONF" ]; then
+  cat > "$CONF" <<EOF
+listen = "0.0.0.0:7280"
+data_dir = "$DATA"
+allow_wan_admin = false
+allow_cgnat = true
+retention_days = 30
+EOF
+fi
+exit 0

@@ -1,0 +1,13 @@
+#!/bin/bash
+DEST="${TRIM_APPDEST:-/var/apps/palvenipush/target}"
+VAR="${TRIM_PKGVAR:-/var/apps/palvenipush/var}"
+BIN="$DEST/bin/palveni-push"
+CONF="$VAR/push.toml"
+DATA="$VAR/data"
+PIDFILE="$VAR/palveni-push.pid"
+LOG="$VAR/palveni-push.log"
+
+say() {
+  if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then echo "$1" > "$TRIM_TEMP_LOGFILE"; fi
+  echo "$1" >&2
+}

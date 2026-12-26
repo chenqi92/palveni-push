@@ -1,0 +1,4 @@
+#!/bin/sh
+DEST="${TRIM_APPDEST:-/var/apps/palvenipush/target}"
+VAR="${TRIM_PKGVAR:-/var/apps/palvenipush/var}"
+exec "$DEST/bin/palveni-push" --config "$VAR/push.toml" "$@"

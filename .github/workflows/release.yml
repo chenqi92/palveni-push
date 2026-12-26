@@ -1,0 +1,197 @@
+# 手动发布版本：Actions -> Release -> Run workflow，填写版本号（如 0.1.0，不带 v）。
+# 先执行格式、clippy、全量测试与全平台构建（Linux x86_64/aarch64、群晖 SPK、飞牛 FPK、macOS 通用包、Windows x86_64、Docker 多架构镜像），
+# 全部成功后才打 tag 并创建 GitHub Release；勾选 dry_run 时只构建验证不发布。
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号，例如 0.1.0（不带 v）
+        required: true
+        type: string
+      dry_run:
+        description: 只构建验证不发布
+        type: boolean
+        default: false
+      latest:
+        description: Docker 镜像同时标记为 latest
+        type: boolean
+        default: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate version
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本号格式必须为 x.y.z（不带 v）"; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::v$VERSION 已经发布过"; exit 1
+          fi
+          if [[ "$DRY_RUN" != true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::只能从 main 分支发布"; exit 1
+          fi
+      - run: scripts/set-version.sh "$VERSION"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --no-fail-fast
+
+  linux-and-nas:
+    needs: check
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            tar_arch: linux-x86_64
+            spk_arch: x86_64
+            fpk_arch: x86
+          - runner: ubuntu-24.04-arm
+            tar_arch: linux-aarch64
+            spk_arch: armv8
+            fpk_arch: arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/set-version.sh "$VERSION"
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          cargo build --locked --release
+          strip -o /tmp/palveni-push target/release/palveni-push
+          scripts/package/tarball.sh "${{ matrix.tar_arch }}" /tmp/palveni-push "$VERSION" dist
+          scripts/package/spk.sh "${{ matrix.spk_arch }}" /tmp/palveni-push "$VERSION" dist
+          scripts/package/fpk.sh "${{ matrix.fpk_arch }}" /tmp/palveni-push "$VERSION" dist
+          scripts/package/check.sh dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.tar_arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 3
+
+  macos:
+    needs: check
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/set-version.sh "$VERSION"
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          cargo build --locked --release --target aarch64-apple-darwin
+          cargo build --locked --release --target x86_64-apple-darwin
+          lipo -create -output /tmp/palveni-push \
+            target/aarch64-apple-darwin/release/palveni-push \
+            target/x86_64-apple-darwin/release/palveni-push
+          codesign --force --sign - /tmp/palveni-push
+          scripts/package/tarball.sh macos-universal /tmp/palveni-push "$VERSION" dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-macos
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    needs: check
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/set-version.sh "$VERSION"
+      - uses: Swatinem/rust-cache@v2
+      - shell: bash
+        run: |
+          cargo build --locked --release
+          pkg="palveni-push-${VERSION}-windows-x86_64"
+          mkdir -p "stage/$pkg" dist
+          cp target/release/palveni-push.exe "stage/$pkg/palveni-push.exe"
+          cp target/release/palveni-push.exe "stage/$pkg/palp.exe"
+          cp LICENSE "stage/$pkg/LICENSE"
+          cp packaging/README-push.txt "stage/$pkg/README.txt"
+          (cd stage && 7z a -tzip "../dist/${pkg}.zip" "$pkg")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-windows
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  docker:
+    needs: check
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/set-version.sh "$VERSION"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ inputs.version }}
+            ${{ inputs.latest && format('ghcr.io/{0}:latest', github.repository) || '' }}
+
+  release:
+    needs: [linux-and-nas, macos, windows]
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Verify checksums and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd artifacts
+          sha256sum * | sort -k2 > SHA256SUMS
+          cat SHA256SUMS
+          cd ..
+          scripts/set-version.sh "$VERSION"
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "发布 v$VERSION"
+            git push origin HEAD:main
+          fi
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" artifacts/* \
+            --title "Palveni Push v$VERSION" \
+            --generate-notes

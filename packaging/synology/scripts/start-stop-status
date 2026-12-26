@@ -1,0 +1,44 @@
+#!/bin/sh
+DEST="${SYNOPKG_PKGDEST:-/var/packages/PalveniPush/target}"
+VAR="${SYNOPKG_PKGVAR:-/var/packages/PalveniPush/var}"
+BIN="$DEST/bin/palveni-push"
+CONF="$VAR/push.toml"
+PIDFILE="$VAR/palveni-push.pid"
+LOG="$VAR/palveni-push.log"
+
+running() {
+  [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE" 2>/dev/null)" 2>/dev/null
+}
+
+case "$1" in
+  start)
+    running && exit 0
+    mkdir -p "$VAR/data"
+    "$BIN" --config "$CONF" serve >>"$LOG" 2>&1 &
+    echo $! > "$PIDFILE"
+    sleep 0.5
+    running && exit 0
+    rm -f "$PIDFILE"
+    exit 1
+    ;;
+  stop)
+    if running; then
+      pid="$(cat "$PIDFILE")"
+      kill -TERM "$pid" 2>/dev/null || true
+      sleep 0.5
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$PIDFILE"
+    exit 0
+    ;;
+  status)
+    running && exit 0 || exit 1
+    ;;
+  log)
+    echo "$LOG"
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac

@@ -1,0 +1,15 @@
+#!/bin/sh
+VAR="${SYNOPKG_PKGVAR:-/var/packages/PalveniPush/var}"
+DATA="$VAR/data"
+CONF="$VAR/push.toml"
+mkdir -p "$DATA"
+if [ ! -f "$CONF" ]; then
+  cat > "$CONF" <<EOF
+listen = "0.0.0.0:7280"
+data_dir = "$DATA"
+allow_wan_admin = false
+allow_cgnat = true
+retention_days = 30
+EOF
+fi
+exit 0
