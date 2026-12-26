@@ -1,6 +1,6 @@
 [package]
 name = "palveni-push"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "MIT"
 description = "Self-hosted multi-channel notification gateway with end-to-end encrypted JotBy push, WeChat ClawBot, WeCom, DingTalk, Feishu and NAS webhook presets."
