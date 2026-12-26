@@ -1022,8 +1022,9 @@
     };
     rebuildLevels();
 
-    const titleIn = el('input', { type: 'text', placeholder: 'MoviePilot 刷流日报' });
-    const bodyIn = el('textarea', { placeholder: '今日上传 256 GB · 运行正常' });
+    const zhPlaceholder = state.lang === 'zh';
+    const titleIn = el('input', { type: 'text', placeholder: zhPlaceholder ? 'MoviePilot 刷流日报' : 'MoviePilot daily report' });
+    const bodyIn = el('textarea', { placeholder: zhPlaceholder ? '今日上传 256 GB · 运行正常' : 'Uploaded 256 GB today · all systems normal' });
     const urlIn = el('input', { type: 'url', placeholder: 'https://' });
     const sendBtn = el('button', { class: 'btn primary block', type: 'submit' }, icon('channels', 14), t('sendNow'));
 

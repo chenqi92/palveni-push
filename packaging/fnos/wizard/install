@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "stepTitle": "${install.stepTitle}",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "${install.helpText}"
+      },
+      {
+        "type": "password",
+        "field": "wizard_admin_password",
+        "label": "${install.label}",
+        "rules": [
+          {
+            "required": true,
+            "message": "${install.message}"
+          },
+          {
+            "min": 8,
+            "message": "${install.message}"
+          }
+        ]
+      }
+    ]
+  }
+]

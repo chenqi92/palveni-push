@@ -1,11 +1,17 @@
 [common]
 displayName="Palveni Push"
 desc="軽量セルフホスト型マルチチャネル通知ゲートウェイ。MoviePilot、NASTool、GitHub、Uptime Kuma などの Webhook を一括受信し、JotBy へのエンドツーエンド暗号化配信や Telegram、Bark、ntfy、WeCom 等への同時配信に対応します。"
-changelog="多言語メタデータ、新ブランドアイコン、およびネイティブ Webhook 正規化の強化。"
+changelog="インストールウィザードで管理者パスワードを設定可能に。多言語メタデータ、新ブランドアイコン、Webhook 正規化の強化。"
 
 [entry]
 title="Palveni Push"
 desc="Palveni Push 通知ゲートウェイコンソールを開きます。"
+
+[install]
+stepTitle="Palveni Push のセットアップ"
+helpText="Palveni Push Web コンソールの管理者パスワードを設定してください。インストール後、デスクトップからアプリを開いたときのサインインに使用します。"
+label="管理者パスワード"
+message="8 文字以上のパスワードを入力してください"
 
 [uninstall]
 stepTitle="Palveni Push のアンインストール"

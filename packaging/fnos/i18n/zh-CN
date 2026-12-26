@@ -1,11 +1,17 @@
 [common]
 displayName="Palveni Push"
 desc="轻量自托管多渠道消息推送网关：统一接收 MoviePilot、NASTool、青龙、GitHub、Uptime Kuma 等 Webhook，支持端到端加密推送至 JotBy，以及同时分发到微信龙虾（扫码直连 / OpenClaw）、企业微信、钉钉、飞书、Telegram、Bark 等渠道。"
-changelog="新增多语言元数据、统一品牌图标及 MoviePilot v3 / NASTool 原生报文深度兼容。"
+changelog="安装向导直接设置控制台管理员密码；新增三语元数据、统一品牌图标及 MoviePilot v3 / NASTool 原生报文兼容。"
 
 [entry]
 title="Palveni Push"
 desc="打开 Palveni Push 多渠道消息推送控制台。"
+
+[install]
+stepTitle="设置 Palveni Push"
+helpText="请设置 Palveni Push 网页控制台的管理员密码，安装完成后从桌面打开应用时用它登录。"
+label="管理员密码"
+message="请输入至少 8 个字符的密码"
 
 [uninstall]
 stepTitle="卸载 Palveni Push"

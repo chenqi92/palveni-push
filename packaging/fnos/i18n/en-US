@@ -1,11 +1,17 @@
 [common]
 displayName="Palveni Push"
 desc="Self-hosted multi-channel notification gateway: ingest webhooks from MoviePilot, NASTool, GitHub, Uptime Kuma, Alertmanager, and cron jobs, and deliver them with end-to-end encryption to JotBy alongside WeChat, Telegram, DingTalk, Feishu, Bark, and ntfy."
-changelog="Added trilingual localization, unified Palveni Push icon, and native MoviePilot v3 / NASTool webhook normalization."
+changelog="Install wizard sets the console administrator password; trilingual metadata, unified icon, native MoviePilot v3 / NASTool webhook support."
 
 [entry]
 title="Palveni Push"
 desc="Open Palveni Push notification gateway console."
+
+[install]
+stepTitle="Set up Palveni Push"
+helpText="Set the administrator password for the Palveni Push web console. You will use it to sign in after opening the app from the desktop."
+label="Administrator password"
+message="Enter a password of at least 8 characters"
 
 [uninstall]
 stepTitle="Uninstall Palveni Push"

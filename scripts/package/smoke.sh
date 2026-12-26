@@ -84,6 +84,21 @@ case "$package" in
     test -f "$work/var/push.toml"
     wizard_delete_data=true bash "$work/pkg/cmd/uninstall_callback"
     test ! -e "$work/var/push.toml"
+    # Install wizard path: the administrator password collected by wizard/install
+    # initializes the console so no setup code is needed.
+    wizard_admin_password='smoke-pass-1234' bash "$work/pkg/cmd/install_callback"
+    rewrite_port "$work/var/push.toml" "$port"
+    bash "$work/pkg/cmd/main" start
+    pid="$(cat "$work/var/palveni-push.pid")"
+    wait_for_url "http://127.0.0.1:$port/healthz"
+    curl -fsS "http://127.0.0.1:$port/api/auth/state" | grep -q '"initialized":true'
+    curl -fsS -X POST -H 'Content-Type: application/json' -H 'X-Palveni-Request: 1' \
+      -d '{"password":"smoke-pass-1234","remember":false}' \
+      "http://127.0.0.1:$port/api/auth/login" | grep -q '"token"'
+    bash "$work/pkg/cmd/main" stop
+    pid=""
+    wizard_delete_data=true bash "$work/pkg/cmd/uninstall_callback"
+    test ! -e "$work/var/push.toml"
     ;;
   *)
     echo "expected .spk or .fpk: $package" >&2

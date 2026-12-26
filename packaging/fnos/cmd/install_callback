@@ -11,4 +11,11 @@ allow_cgnat = true
 retention_days = 30
 EOF
 fi
+# The install wizard collects the console administrator password, so the
+# desktop entry opens straight to the sign-in page instead of asking for the
+# one-time setup code from the log. Passed via environment, never via argv.
+if [ -n "${wizard_admin_password:-}" ]; then
+  PALVENI_PUSH_ADMIN_PASSWORD="$wizard_admin_password" "$BIN" --config "$CONF" setup-code >/dev/null 2>&1 \
+    || { say "Palveni Push 管理员密码初始化失败"; exit 1; }
+fi
 exit 0
